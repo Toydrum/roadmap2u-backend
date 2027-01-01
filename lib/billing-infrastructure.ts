@@ -188,7 +188,11 @@ export function createBillingInfrastructure(scope: Stack, props: BillingInfrastr
     conditions: leadingKeys([`BILLING#EVENTS#${stage}`, `BILLING#OWNERS#${stage}`]),
   }));
   queue.grantSendMessages(reconciler.role);
-  worker.fn.addEventSource(new SqsEventSource(queue, { batchSize: 1, reportBatchItemFailures: true }));
+  worker.fn.addEventSource(new SqsEventSource(queue, {
+    batchSize: 1,
+    reportBatchItemFailures: true,
+    ...(stage === 'dev' ? { enabled: scope.node.tryGetContext('enableDevBillingWorker') === 'true' } : {}),
+  }));
   for (const [mode, schedule] of [
     ['pending', events.Schedule.rate(Duration.minutes(1))],
     ['subscriptions', events.Schedule.rate(Duration.minutes(15))],

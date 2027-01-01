@@ -170,7 +170,7 @@ export function emitCommercialMetric(
   }
   console.info(
     JSON.stringify({
-      _aws: {
+      _aws: process.env['ENABLE_PAID_MONITORING'] !== 'true' ? undefined : {
         Timestamp: Date.now(),
         CloudWatchMetrics: [
           {
@@ -206,7 +206,7 @@ export function emitSyncRouteMetrics(
   const { namespace, latency, serverErrors } = SYNC_ROUTE_METRICS;
   // Write raw EMF so Lambda's console formatting cannot wrap the metric event.
   process.stdout.write(JSON.stringify({
-    _aws: {
+    _aws: process.env['ENABLE_PAID_MONITORING'] !== 'true' ? undefined : {
       Timestamp: Date.now(),
       CloudWatchMetrics: [{
         Namespace: namespace,

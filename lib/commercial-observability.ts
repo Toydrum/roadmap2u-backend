@@ -34,7 +34,7 @@ export interface CommercialObservabilityProps {
 
 export interface CommercialObservability {
   readonly topic: sns.Topic;
-  readonly syntheticAlarm: cloudwatch.Alarm;
+  readonly syntheticAlarm?: cloudwatch.Alarm;
 }
 
 function metric(
@@ -104,6 +104,9 @@ export function createCommercialObservability(
     },
   );
   emailSubscription.cfnOptions.condition = hasAlarmNotificationEmail;
+
+  // Keep the topic, subscription and parameter contract even with paid monitoring off.
+  if (scope.node.tryGetContext('enablePaidMonitoring') !== 'true') return { topic };
 
   const topicAction = new cloudwatchActions.SnsAction(topic);
   const alarms: cloudwatch.Alarm[] = [];

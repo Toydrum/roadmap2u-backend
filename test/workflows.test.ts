@@ -245,6 +245,9 @@ describe('backend GitHub Actions', () => {
     expect(alarmCheck).toContain('--arg email "$ALARM_NOTIFICATION_EMAIL"');
     expect(alarmCheck).toContain('(.Subscriptions | length) == 1');
     expect(alarmCheck).toContain('.Endpoint == $email');
+    expect(alarmCheck).toContain('CommercialSyntheticAlarmName');
+    expect(alarmCheck).toContain('if [[ "$DEPLOYED_ALARM" == "disabled" ]]');
+    expect(alarmCheck.indexOf('exit 0')).toBeLessThan(alarmCheck.indexOf('aws cloudwatch set-alarm-state'));
     expect(alarmCheck).toContain('aws cloudwatch set-alarm-state');
     expect(alarmCheck).toContain('roadmap-commercial-${STAGE}-synthetic');
     expect(alarmCheck).toContain('aws cloudwatch describe-alarms');
