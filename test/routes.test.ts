@@ -224,6 +224,7 @@ describe('family and social HTTP authorization boundary', () => {
     'emits bounded sync metrics for %s %s without exposing any request data',
     async (method, path, route, error, status, serverErrors) => {
       vi.stubEnv('COMMERCIAL_STAGE', 'test');
+      vi.stubEnv('ENABLE_PAID_MONITORING', 'true');
       const writeMetric = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
       try {
         ddbMock.on(GetCommand, { Key: K.profile('caller') }).rejects(new ApiError(error));

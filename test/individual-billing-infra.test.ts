@@ -8,7 +8,7 @@ const STAGES = ['dev', 'test', 'prod'] as const;
 const templates = new Map<string, any>();
 function backend(stage: (typeof STAGES)[number]) {
   if (!templates.has(stage)) {
-    const app = new App();
+    const app = new App({ context: { enablePaidMonitoring: 'true' } });
     const stack = new RoadmapStack(app, `Roadmap-${stage}-Backend`, {
       env: { account: ACCOUNT, region: 'us-east-1' },
       stage,

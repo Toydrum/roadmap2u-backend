@@ -927,6 +927,7 @@ export class RoadmapStack extends Stack {
     });
     accountClosureWorker.addEventSource(
       new SqsEventSource(accountClosureQueue, {
+        ...(!production ? { enabled: this.node.tryGetContext('enableNonProdClosureWorker') === 'true' } : {}),
         batchSize: 1,
         reportBatchItemFailures: true,
       }),
@@ -1871,7 +1872,12 @@ export class RoadmapStack extends Stack {
       accountClosureQueue,
       accountClosureDlq,
     });
-    createBillingObservability(this, stage, billing, commercialObservability.topic);
+    if (commercialObservability.syntheticAlarm) {
+      createBillingObservability(this, stage, billing, commercialObservability.topic);
+      for (const fn of [router, commercialConfigBroker, sponsoredAccessBroker, accessCodeRedeemer, accessReader]) {
+        fn.addEnvironment('ENABLE_PAID_MONITORING', 'true');
+      }
+    }
     new CfnOutput(this, 'CommercialConfigBrokerFunctionArn', {
       value: commercialConfigBroker.functionArn,
     });
@@ -1886,7 +1892,7 @@ export class RoadmapStack extends Stack {
       value: commercialObservability.topic.topicArn,
     });
     new CfnOutput(this, 'CommercialSyntheticAlarmName', {
-      value: commercialObservability.syntheticAlarm.alarmName,
+      value: commercialObservability.syntheticAlarm?.alarmName ?? 'disabled',
     });
   }
 }

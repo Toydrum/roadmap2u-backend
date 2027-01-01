@@ -17,17 +17,20 @@ const PROD_ONLY_BILLING_ALARMS = [
   'billing-worker-lambda-errors', 'billing-reconciler-lambda-errors',
 ];
 
-function renderedBackend(stage: 'dev' | 'test' | 'prod' = 'dev') {
-  const cached = templates.get(stage);
+function renderedBackend(stage: 'dev' | 'test' | 'prod' = 'dev', optIn = true) {
+  const key = stage + String(optIn);
+  const cached = templates.get(key);
   if (cached) return cached;
-  const app = new App();
+  const app = new App({ context: optIn ? {
+    enablePaidMonitoring: 'true', enableDevBillingWorker: 'true', enableNonProdClosureWorker: 'true',
+  } : {} });
   const stack = new RoadmapStack(app, `Roadmap-${stage}-Backend`, {
     env: { account: ACCOUNT, region: 'us-east-1' },
     stage,
     hostedZoneId: HOSTED_ZONE_ID,
   });
   const template = Template.fromStack(stack).toJSON();
-  templates.set(stage, template);
+  templates.set(key, template);
   return template;
 }
 
@@ -45,6 +48,29 @@ function alarmMetricUnits(template: any): number {
 }
 
 describe('commercial alarms', () => {
+  it.each(['dev', 'test', 'prod'] as const)('omits paid signals and pauses only idle %s consumers by default', (stage) => {
+    const template = renderedBackend(stage, false);
+    const resources = Object.values(template.Resources) as any[];
+    expect(resources.filter(r => ['AWS::CloudWatch::Alarm', 'AWS::Logs::MetricFilter'].includes(r.Type))).toHaveLength(0);
+    expect(template.Outputs.CommercialSyntheticAlarmName.Value).toBe('disabled');
+    expect(resources.filter(r => r.Type === 'AWS::Logs::LogGroup').length).toBeGreaterThan(0);
+    expect(JSON.stringify(template)).not.toContain('ENABLE_PAID_MONITORING');
+    const consumers = resources.filter(r => r.Type === 'AWS::Lambda::EventSourceMapping');
+    expect(consumers).toHaveLength(2);
+    const queues = consumers.filter(r => r.Properties.Enabled === false).map(r => {
+      const queue = r.Properties.EventSourceArn['Fn::GetAtt'][0];
+      return template.Resources[queue].Properties.QueueName;
+    });
+    const expected = stage === 'prod' ? [] : ['roadmap-account-closure-' + stage];
+    if (stage === 'dev') expected.push('roadmap-billing-events-dev');
+    expect(queues.sort()).toEqual(expected.sort());
+    const enabled = renderedBackend(stage);
+    expect(enabled.Outputs.CommercialSyntheticAlarmName.Value).not.toBe('disabled');
+    const mappings = (Object.values(enabled.Resources) as any[]).filter(r => r.Type === 'AWS::Lambda::EventSourceMapping');
+    expect(mappings).toHaveLength(2);
+    expect(mappings.every(r => r.Properties.Enabled !== false)).toBe(true);
+  }, 180_000);
+
   it.each([
     [
       'dev',

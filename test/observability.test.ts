@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   emitCommercialBrokerAvailabilityMetric,
   emitCommercialMetric,
+  emitSyncRouteMetrics,
   instrumentHandler,
   resolveObservabilityContext,
   structuredLog,
@@ -88,7 +89,20 @@ describe('observability', () => {
     });
   });
 
+  it('keeps diagnostic logs without paid EMF by default', () => {
+    vi.stubEnv('ENABLE_PAID_MONITORING', undefined);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    emitCommercialMetric('ConfigurationDrift', 'prod');
+    emitSyncRouteMetrics('changes', 'prod', 10, 503);
+    expect(JSON.parse(String(info.mock.calls[0]?.[0]))).toEqual({ stage: 'prod', ConfigurationDrift: 1 });
+    expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toEqual({
+      stage: 'prod', route: 'changes', Latency: 10, ServerErrors: 1,
+    });
+  });
+
   it('emits allowlisted commercial EMF without identifiers or personal data', () => {
+    vi.stubEnv('ENABLE_PAID_MONITORING', 'true');
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
 
     emitCommercialMetric('ConfigurationDrift', 'dev');

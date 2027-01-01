@@ -671,6 +671,15 @@ jobs:
             .Subscriptions[0].SubscriptionArn != "PendingConfirmation"
           ' <<<"$SUBSCRIPTIONS" >/dev/null
 
+          DEPLOYED_ALARM="$(aws cloudformation describe-stacks \
+            --stack-name "Roadmap-${STAGE}-Backend" \
+            --query "Stacks[0].Outputs[?OutputKey=='CommercialSyntheticAlarmName'].OutputValue | [0]" \
+            --output text)"
+          if [[ "$DEPLOYED_ALARM" == "disabled" ]]; then
+            echo "Paid alarms disabled. Verified subscription only."
+            exit 0
+          fi
+          test "$DEPLOYED_ALARM" = "$ALARM_NAME"
           aws cloudwatch set-alarm-state \
             --alarm-name "$ALARM_NAME" \
             --state-value ALARM \
